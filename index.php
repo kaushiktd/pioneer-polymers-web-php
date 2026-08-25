@@ -380,6 +380,19 @@
     const CONSTANT_DENSITY = 2.82;
     let currentShape = 'square';
 
+    // Dedicated independent states
+    const shapeData = {
+        square: {
+            size: '',
+            micron: ''
+        },
+        rectangle: {
+            width: '',
+            length: '',
+            micron: ''
+        }
+    };
+
     const widthInput = document.getElementById('widthMm');
     const lengthInput = document.getElementById('lengthMm');
     const lengthGroup = document.getElementById('lengthGroup');
@@ -391,40 +404,68 @@
     const tabSquare = document.getElementById('tabSquare');
     const tabRectangle = document.getElementById('tabRectangle');
 
+    function syncStateFromInputs() {
+        if (currentShape === 'square') {
+            shapeData.square.size = widthInput.value;
+            shapeData.square.micron = micronInput.value;
+        } else {
+            shapeData.rectangle.width = widthInput.value;
+            shapeData.rectangle.length = lengthInput.value;
+            shapeData.rectangle.micron = micronInput.value;
+        }
+    }
+
     function setShape(shape) {
+        // Save current tab's inputs before switching
+        syncStateFromInputs();
+
         currentShape = shape;
+
         if (shape === 'square') {
             tabSquare.classList.add('active');
             tabRectangle.classList.remove('active');
             lengthGroup.style.display = 'none';
             widthLabel.textContent = 'Size (mm)';
             widthInput.placeholder = 'e.g. 200';
+
+            // Populate square state
+            widthInput.value = shapeData.square.size;
+            micronInput.value = shapeData.square.micron;
         } else {
             tabRectangle.classList.add('active');
             tabSquare.classList.remove('active');
             lengthGroup.style.display = 'flex';
             widthLabel.textContent = 'Width (mm)';
             widthInput.placeholder = 'e.g. 250';
+
+            // Populate rectangle state
+            widthInput.value = shapeData.rectangle.width;
+            lengthInput.value = shapeData.rectangle.length;
+            micronInput.value = shapeData.rectangle.micron;
         }
+
+        // Auto-focus first input on tab change
+        setTimeout(() => {
+            widthInput.focus();
+        }, 50);
+
         checkClearButton();
         calculate();
     }
 
     function checkClearButton() {
-        const hasWidth = widthInput.value.trim() !== '';
-        const hasLength = lengthInput.value.trim() !== '';
-        const hasMicron = micronInput.value.trim() !== '';
+        const isSquare = currentShape === 'square';
+        const hasValues = isSquare
+            ? widthInput.value.trim() !== '' || micronInput.value.trim() !== ''
+            : widthInput.value.trim() !== '' || lengthInput.value.trim() !== '' || micronInput.value.trim() !== '';
 
-        if (hasWidth || hasMicron || (currentShape === 'rectangle' && hasLength)) {
-            clearBtn.style.display = 'block';
-        } else {
-            clearBtn.style.display = 'none';
-        }
+        clearBtn.style.display = hasValues ? 'block' : 'none';
     }
 
     function calculate() {
+        const isSquare = currentShape === 'square';
         const width = parseFloat(widthInput.value) || 0;
-        const length = currentShape === 'square' ? width : (parseFloat(lengthInput.value) || 0);
+        const length = isSquare ? width : (parseFloat(lengthInput.value) || 0);
         const micron = parseFloat(micronInput.value) || 0;
 
         if (width <= 0 || length <= 0 || micron <= 0) {
@@ -468,6 +509,7 @@
     }
 
     function executeCalculationWithLoader() {
+        syncStateFromInputs();
         widthInput.blur();
         lengthInput.blur();
         micronInput.blur();
@@ -480,6 +522,7 @@
     }
 
     function triggerCalculationOnBlur() {
+        syncStateFromInputs();
         checkClearButton();
 
         const hasWidth = widthInput.value.trim() !== '';
@@ -510,15 +553,31 @@
     }
 
     function handleReset() {
-        widthInput.value = '';
-        lengthInput.value = '';
-        micronInput.value = '';
-        setShape('square');
+        if (currentShape === 'square') {
+            shapeData.square.size = '';
+            shapeData.square.micron = '';
+            widthInput.value = '';
+            micronInput.value = '';
+        } else {
+            shapeData.rectangle.width = '';
+            shapeData.rectangle.length = '';
+            shapeData.rectangle.micron = '';
+            widthInput.value = '';
+            lengthInput.value = '';
+            micronInput.value = '';
+        }
+        checkClearButton();
+        calculate();
     }
 
-    widthInput.addEventListener('input', checkClearButton);
-    lengthInput.addEventListener('input', checkClearButton);
-    micronInput.addEventListener('input', checkClearButton);
+    function onInputChange() {
+        syncStateFromInputs();
+        checkClearButton();
+    }
+
+    widthInput.addEventListener('input', onInputChange);
+    lengthInput.addEventListener('input', onInputChange);
+    micronInput.addEventListener('input', onInputChange);
 
     widthInput.addEventListener('blur', triggerCalculationOnBlur);
     lengthInput.addEventListener('blur', triggerCalculationOnBlur);
